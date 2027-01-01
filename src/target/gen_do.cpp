@@ -32,15 +32,18 @@ void regen_do_range(FunctionInfo * finfo, ParseNode & do_stmt){
 	ParseNode & exp2 = do_stmt.get(2);
 	ParseNode & exp3 = do_stmt.get(3);
 	ParseNode & suite = do_stmt.get(4);
+	regen_exp(finfo, loop_variable);
 	regen_exp(finfo, exp1);
 	regen_exp(finfo, exp2);
 	regen_exp(finfo, exp3);
 	regen_suite(finfo, suite, true);
-	sprintf(codegen_buf, "for(%s = %s; %s <= %s; %s += %s){\n%s}"
-		, loop_variable.get_what().c_str(), exp1.get_what().c_str()
-		, loop_variable.get_what().c_str(), exp2.get_what().c_str()
-		, loop_variable.get_what().c_str(), exp3.get_what().c_str(), tabber(suite.get_what()).c_str());
-	do_stmt.fs.CurrentTerm = Term{ TokenMeta::NT_DORANGE, string(codegen_buf) };
+	const string & index = loop_variable.get_what();
+	string loop = "const std::decay_t<decltype(" + index + ")> doStart = " + exp1.get_what()
+		+ ", doLimit = " + exp2.get_what() + ", doStep = " + exp3.get_what() + ";\n";
+	loop += "for(" + index + " = doStart; (doStep > 0 && " + index + " <= doLimit) || "
+		+ "(doStep < 0 && " + index + " >= doLimit); " + index + " += doStep){\n"
+		+ tabber(suite.get_what()) + "}";
+	do_stmt.fs.CurrentTerm = Term{ TokenMeta::NT_DORANGE, "{\n" + tabber(loop) + "}" };
 }
 
 void regen_do_while(FunctionInfo * finfo, ParseNode & do_stmt) {

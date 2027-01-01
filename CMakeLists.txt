@@ -73,4 +73,15 @@ set (CPPS
   ${BISON_for90_OUTPUTS} #src/grammar/for90.tab.cpp
   )
 
-add_executable (CFortranTranslator ${CPPS})
+option (BUILD_TESTING "Build the test suite" OFF)
+if (BUILD_TESTING)
+  enable_testing ()
+  list (REMOVE_ITEM CPPS src/main.cpp)
+  add_library (translator_core STATIC ${CPPS})
+  target_include_directories (translator_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_executable (CFortranTranslator src/main.cpp)
+  target_link_libraries (CFortranTranslator PRIVATE translator_core)
+  add_subdirectory (demos/test)
+else ()
+  add_executable (CFortranTranslator ${CPPS})
+endif ()

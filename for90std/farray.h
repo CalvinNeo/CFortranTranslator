@@ -21,6 +21,7 @@
 #include <memory>
 #include <cmath>
 #include <cassert>
+#include <stdexcept>
 #include "fordefs.h"
 #include "forarray_common.h"
 #include "forlang.h"
@@ -480,9 +481,9 @@ struct farray {
 		*	A rank-one array may be constructed from scalars and other arrays and may be reshaped into any allowable array shape
 		***************/
 		// Implicitly use a scalr to initialize an array, so shape of array is undetermined
-		int lower_bound[] = {1}, size[] = {1}, v[] = {scalar};
+		int lower_bound[] = {1}, size[] = {1};
 		reset_array(1, lower_bound, size);
-		reset_value(v, v + 1);
+		reset_value(scalar);
 	}
 	//explicit farray(int dim)  noexcept: is_view(false) {
 	// 
@@ -520,6 +521,14 @@ struct farray {
 		move_from(std::move(m));
 	}
 
+	template <typename Source, typename = std::enable_if_t<std::is_arithmetic<Source>::value && std::is_arithmetic<T>::value>>
+	farray<T> & operator=(const farray<Source> & values) {
+		if (!parr || !values.parr || flatsize() != values.flatsize()) {
+			throw std::length_error("Array assignment size mismatch");
+		}
+		std::copy(values.cbegin(), values.cend(), begin());
+		return *this;
+	}
 	farray<T> & operator=(const farray<T> & x) {
 		// only reset value, remain original shape
 		// use `copy_from`, or call `reset_array` before using `operator=`, if you want to copy the entire array

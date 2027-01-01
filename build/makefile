@@ -91,7 +91,13 @@ run_coveralls:
 	cd ../demos/test/ make MODE=$(MODE)
 	coveralls -b ./ -r ../ --exclude ./for90std --exclude ./demos/for90std --exclude ./demos/test --exclude ./src/grammar/for90.tab.cpp --exclude ./src/grammar/for90.flex.cpp --gcov-options '\-r'
 
-tests: build_cov run_cov
+TEST_BUILD_DIR ?= $(EXE_ROOT)/tests
+.PHONY: tests
+tests:
+	mkdir -p "$(TEST_BUILD_DIR)"
+	cd "$(TEST_BUILD_DIR)" && cmake -DBUILD_TESTING=ON "$(abspath $(SRC_ROOT))"
+	cmake --build "$(TEST_BUILD_DIR)"
+	cd "$(TEST_BUILD_DIR)" && ctest --output-on-failure
 
 $(OBJ_FOR90_ROOT)/%.$(OBJ_EXT): $(SRC_ROOT)/for90std/%.cpp 
 	$(CXX) -c $(CFLAGS) $(CFLAGS_COV) $< -o $@

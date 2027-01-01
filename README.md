@@ -96,6 +96,9 @@ Install bison by
 	cd build && make
 	make install
 
+### Tests
+Run `make -C build tests` from the repository root (CMake 3.10+, C++17) to compile and check the output of translated programs. Install GoogleTest to include unit tests. For CMake builds, configure with `-DBUILD_TESTING=ON`, build, then run `ctest --output-on-failure`.
+
 ## Fortran standard library(for90std)
 **for90std** is a simple implementation of fortran's library and is yet to be done
 

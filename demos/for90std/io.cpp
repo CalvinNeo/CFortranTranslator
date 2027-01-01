@@ -79,7 +79,8 @@ TEST(io, implieddo2){
     fprintf(f, "1 2 3 4\n");
     fprintf(f, "1 2 3 4 5 6\n");
     fclose(f);
-    std::fopen(TF, "r");
+    f = std::fopen(TF, "r");
+    ASSERT_NE(f, nullptr);
     auto zz = make_implieddo({ 1 }, { 2 }, [&](const fsize_t * current_i) {
         return [&](fsize_t i) {
             return make_iostuff(make_tuple(make_implieddo({ 1 }, { 2 }, [&](const fsize_t * current_j) {

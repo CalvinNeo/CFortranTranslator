@@ -36,6 +36,7 @@ install:
 
 script: 
   - cd build/ 
+  - make tests
   - make build_cov
   - cp ./CFortranTranslator ../bin/CFortranTranslator
   - make lib_cov

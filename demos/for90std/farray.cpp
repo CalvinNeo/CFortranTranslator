@@ -27,6 +27,16 @@ TEST(farray, constructor_combine){
     ASSERT_EQ(RF(), "2 3 4 1 2 3 2 3 4\n");
 }
 
+TEST(farray, numeric_assignment){
+    farray<double> values({-1, 2}, {2, 2});
+    values = make_init_list({1, 2, 3, 4});
+    EXPECT_EQ(values(-1, 2), 1.0);
+    EXPECT_EQ(values(0, 2), 2.0);
+    EXPECT_EQ(values(-1, 3), 3.0);
+    EXPECT_EQ(values(0, 3), 4.0);
+    EXPECT_THROW(values = make_init_list({1, 2}), std::length_error);
+}
+
 TEST(farray, formerge){
     FILE * f = std::fopen(TF, "w");
     farray<int> a({ 1, 1 }, { 2, 3 }, { 1, 2, 3, 4, 5, 6 });
@@ -68,7 +78,6 @@ TEST(farray, transpose){
             ASSERT_EQ(c(i, j), d(j, i));
         }
     }
-    return 0;
 }
 
 TEST(farray, maxloc){
@@ -94,7 +103,6 @@ TEST(farray, operators){
     ASSERT_EQ(a / 5, farray<int>({ 1, 1 },{ 2, 3 }, {-2, 0, 0, 0, 3, 0}));
     ASSERT_EQ(!a, farray<bool>({ 1, 1 },{ 2, 3 }, {false, false, true, false, false, false}));
     ASSERT_EQ(!!a, farray<bool>({ 1, 1 },{ 2, 3 }, {true, true, false, true, true, true}));
-    return 0;
 }
 
 TEST(farray, slice){
@@ -107,6 +115,7 @@ TEST(farray, slice){
     farray<int> c{ { 1 },{ 3 } };
     c = forslice(aa, { {} });
     forprintfree(c);
+    ASSERT_EQ(c, aa);
 }
 
 TEST(farray, io){

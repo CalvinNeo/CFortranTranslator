@@ -44,10 +44,10 @@ bool maybe_return_array(FunctionInfo * finfo, const ParseNode & elem) {
 		return true;
 	}
 	else if (elem.token_equals(TokenMeta::UnknownVariant)) {
-		VariableInfo * vinfo = get_variable(get_context().current_module, finfo->local_name, elem.to_string());
+		VariableInfo * vinfo = check_implicit_variable(finfo, elem.to_string());
 		if (vinfo != nullptr)
 		{
-			if (vinfo->is_array()) {
+			if (vinfo->is_array() || is_function_array(vinfo->entity_variable)) {
 				return true;
 			}
 			else {
@@ -71,8 +71,8 @@ bool maybe_return_array(FunctionInfo * finfo, const ParseNode & elem) {
 		if (f != nullptr)
 		{
 			// function
-			std::string & result_name = f->funcdesc.paramtable_info.back();
-			VariableInfo * result_vinfo = get_variable(get_context().current_module, finfo->local_name, result_name);
+			VariableInfo * result_vinfo = get_variable(get_context().current_module, f->local_name, f->result_name);
+			if (result_vinfo == nullptr) return true;
 			ParseNode & result_type = result_vinfo->type;
 			if (result_type.token_equals(TokenMeta::Void_Decl, TokenMeta::Void))
 			{
@@ -102,6 +102,10 @@ bool maybe_return_array(FunctionInfo * finfo, const ParseNode & elem) {
 		// hard to determine, so return true
 		return true;
 	}
+	else if (elem.token_equals(TokenMeta::NT_EXPRESSION) && elem.length() >= 2) {
+		return maybe_return_array(finfo, elem.get(0))
+			|| (elem.length() == 3 && maybe_return_array(finfo, elem.get(1)));
+	}
 	else if (is_literal(elem))
 	{
 		// including literals
@@ -129,8 +133,8 @@ void regen_arraybuilder(FunctionInfo * finfo, ParseNode & array_builder) {
 		{
 			// all elements in the array builder is scalar
 			// can init array from initializer_list of initial value
-			sprintf(codegen_buf, "make_init_list(%s)", argtable.get_what().c_str());
-			arr_decl = string(codegen_buf);
+			regen_paramtable(finfo, argtable);
+			arr_decl = "make_init_list({" + argtable.get_what() + "})";
 		}
 		else {
 			// must init array from another farray/for1array
@@ -162,10 +166,11 @@ void regen_arraybuilder(FunctionInfo * finfo, ParseNode & array_builder) {
 				{
 					// a list of elements
 					regen_paramtable(finfo, elem);
-					sprintf(codegen_buf, "make_init_list(%s)", elem.get_what().c_str());
+					sprintf(codegen_buf, "make_init_list({%s})", elem.get_what().c_str());
 				}
 				else {
 					// literal
+					regen_exp(finfo, elem);
 					sprintf(codegen_buf, "make_init_list(%s)", elem.get_what().c_str());
 				}
 				return string(codegen_buf);

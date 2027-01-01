@@ -1,0 +1,36 @@
+if (DEFINED ENV{TRAVIS})
+  find_package (GTest REQUIRED)
+else ()
+  find_package (GTest QUIET)
+endif ()
+if (GTest_FOUND)
+  include (GoogleTest)
+  foreach (suite IN ITEMS tokenizer parser)
+    add_executable (${suite}_test ${suite}_test.cpp)
+    target_link_libraries (${suite}_test PRIVATE translator_core GTest::GTest)
+    gtest_discover_tests (${suite}_test)
+  endforeach ()
+  foreach (suite IN ITEMS farray filesys io)
+    add_executable (${suite}_test ../for90std/${suite}.cpp)
+    target_link_libraries (${suite}_test PRIVATE translator_core GTest::GTest)
+    gtest_discover_tests (${suite}_test PROPERTIES RESOURCE_LOCK for90std_tmp)
+  endforeach ()
+else ()
+  message (STATUS "GoogleTest not found; only the translation tests will run")
+endif ()
+
+function (add_translation_test name expected)
+  set (input "${CMAKE_CURRENT_SOURCE_DIR}/${name}.f90")
+  set (generated "${CMAKE_CURRENT_BINARY_DIR}/${name}.cpp")
+  add_custom_command (OUTPUT "${generated}"
+    COMMAND CFortranTranslator -f "${input}" > "${generated}"
+    DEPENDS CFortranTranslator "${input}" VERBATIM)
+  add_executable (${name} "${generated}")
+  target_link_libraries (${name} PRIVATE translator_core)
+  add_test (NAME Translation.${name} COMMAND ${CMAKE_COMMAND}
+    "-DPROGRAM=$<TARGET_FILE:${name}>" "-DEXPECTED=${expected}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/check_output.cmake")
+endfunction ()
+
+add_translation_test (array_constructor "2 3 4 5 6 7 8 9 -1 8 9 7 1.500000 2.000000 3.000000 4.000000 5.500000")
+add_translation_test (do_range "321 0 123 4 531 -1 0 1 4 5 6 1")

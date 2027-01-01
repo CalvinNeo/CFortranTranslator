@@ -15,6 +15,13 @@ ParseNode * LocateNode(std::string path){
 	return LocateNode(path, &get_context().program_tree);
 }
 
+void ExpectTranslationContains(const std::string & source, const std::string & expected){
+	SCOPED_TRACE(source);
+	ResetParser(source);
+	const auto & output = get_context().program_tree.get_what();
+	EXPECT_NE(output.find(expected), std::string::npos) << output;
+}
+
 TEST(Do, All){
 	// Non-block do
 	ResetParser("do 1 i = 1, m\ndo 1 j = 1, m \n1     continue");
@@ -79,8 +86,8 @@ TEST(Define, Implicit){
 }
 
 TEST(Define, Basic){
-	ResetParser(" integer i = j + 1");
-	ResetParser(" integer::i = j + 1");
+	ExpectTranslationContains(" integer i = j + 1", "int i = j + 1;");
+	ExpectTranslationContains(" integer::i = j + 1", "int i = j + 1;");
 	ResetParser(" character *3 s1\n character *3 s2\n character c");
 	ASSERT_EQ(get_context().variables.size(), 3);
 	ASSERT_EQ(get_context().variables["::program::s1"]->type.get_token(), TokenMeta::META_STRING);
@@ -91,6 +98,14 @@ TEST(Define, Basic){
 
 TEST(Define, Array){
 	ResetParser("dimension arr(10), j");
+	auto * array = get_variable("", "program", "arr");
+	ASSERT_NE(array, nullptr);
+	ASSERT_TRUE(array->desc.slice.is_initialized());
+	ASSERT_EQ(array->desc.slice->length(), 1);
+	EXPECT_EQ(array->desc.slice->get(0).get_what(), "10");
+	auto * scalar = get_variable("", "program", "j");
+	ASSERT_NE(scalar, nullptr);
+	EXPECT_FALSE(scalar->is_array());
 }
 
 TEST(Define, Kind){
@@ -146,17 +161,22 @@ TEST(Define, Qualifier){
 
 TEST(Fixed, Comment){
 	ResetParser("character c");
+	EXPECT_TRUE(get_context().variables.empty());
 	ResetParser("common /a/ a");
+	EXPECT_TRUE(get_context().commonblocks.empty());
 	ResetParser(" character c");
+	EXPECT_NE(get_variable("", "program", "c"), nullptr);
 	ResetParser("!中文注释!comment");
+	EXPECT_TRUE(get_context().variables.empty());
 	ResetParser("c中文注释!comment");
-	ResetParser("12345 !comment");
+	EXPECT_TRUE(get_context().variables.empty());
+	ExpectTranslationContains("12345 !comment", "LABEL_program_12345:");
 	// In order to comply with gfortran
 	ResetParser("c_also_comment = 1");
 	ASSERT_EQ(get_context().variables.size(), 0);
 	ResetParser("c-1");
 	ASSERT_EQ(get_context().variables.size(), 0);
-	ResetParser("subroutine s1\n  call s2(1)\nendsubroutine\n !comment\nsubroutine s2(x)\nendsubroutine\n ");
+	ExpectTranslationContains("subroutine s1\n  call s2(1)\nendsubroutine\n !comment\nsubroutine s2(x)\nendsubroutine\n ", "s2(INOUT(1));");
 }
 
 TEST(Fixed, Continuation){
@@ -185,31 +205,36 @@ TEST(Statement, Basic){
 	ASSERT_EQ(LocateNode("0 0 0")->get_token(), TokenMeta::NT_EXPRESSION);
 	ASSERT_EQ(LocateNode("1 0")->get_token(), TokenMeta::NT_STATEMENT);
 	ASSERT_EQ(LocateNode("1 0 0")->get_token(), TokenMeta::NT_EXPRESSION);
-	ResetParser("111   call f(1)\ngoto 111");
-	ResetParser("pause\nstop\ncontinue");
+	ExpectTranslationContains("111   call f(1)\ngoto 111", "goto LABEL_program_111;");
+	ExpectTranslationContains("pause\nstop\n continue", "nop();");
+	EXPECT_EQ(LocateNode("0 0")->get_token(), TokenMeta::NT_CONTROL_STMT);
+	EXPECT_EQ(LocateNode("1 0")->get_token(), TokenMeta::NT_CONTROL_STMT);
 }
 
 TEST(IO, Format){
 	// `write` can use format defined later at label `12`.
-	ResetParser("11    write(*, 12) a, b, c, arr(1), a, b, c, arr(2)\n12    format(2(3I,F))");
-	ResetParser("3     format(3I)\nread (3, 3) a, b, c");
-	ResetParser("11    format(/50X,2(2I3))\nprint 11, 1, 2, 3, 4");
-	ResetParser("12    format('A'/2(2I3))\n print 12, 1, 2, 3, 4");
-	ResetParser("13    format(2F10.3,' ',2H(\",I4,2H)\")\nprint 13, 1.1, 2.2, 1, 2, 3, 4");
-	ResetParser("14    format(5HCOLOR,' ',I1)\nprint 14, 1");
-	ResetParser("15    format(F10.3,'( \n\"',I1,2H)\")\nprint 15, 1.1, 1");
-	ResetParser("read (*,*) i");
-	ResetParser("open(1, FILE=\"f\")");
-	ResetParser("write(1,*) (a, b, i=1,2)");
-	ResetParser("write(2,*) ((a(i,j), j=1,i), i=1,10)");
+	ExpectTranslationContains("11    write(*, 12) a, b, c, arr(1), a, b, c, arr(2)\n12    format(2(3I,F))", "%d%d%d%f%d%d%d%f");
+	ExpectTranslationContains("3     format(3I)\nread (3, 3) a, b, c", "forread(get_file(3), IOFormat{\"%d%d%d");
+	ExpectTranslationContains("11    format(/50X,2(2I3))\nprint 11, 1, 2, 3, 4", std::string(50, ' ') + "%3d%3d%3d%3d");
+	ExpectTranslationContains("12    format('A'/2(2I3))\n print 12, 1, 2, 3, 4", "A\\n%3d%3d%3d%3d");
+	ExpectTranslationContains("13    format(2F10.3,' ',2H(\",I4,2H)\")\nprint 13, 1.1, 2.2, 1, 2, 3, 4", "%10.3f%10.3f (%4d");
+	ExpectTranslationContains("14    format(5HCOLOR,' ',I1)\nprint 14, 1", "%1d");
+	ExpectTranslationContains("15    format(F10.3,'( \n\"',I1,2H)\")\nprint 15, 1.1, 1", "%10.3f(");
+	ExpectTranslationContains("read (*,*) i", "forreadfree(stdin, &i);");
+	ExpectTranslationContains("open(1, FILE=\"f\")", "foropenfile(1, None, None, SS(\"f\")");
+	ExpectTranslationContains("write(1,*) (a, b, i=1,2)", "make_iostuff(make_tuple(a, b))");
+	ExpectTranslationContains("write(2,*) ((a(i,j), j=1,i), i=1,10)", "make_implieddo({i, 1}, {i, i}");
 }
 
 
 TEST(Paramtable, Basic){
 	ResetParser("A(1, 2, 3)");
+	EXPECT_EQ(LocateNode("0 0 0 1")->get_token(), TokenMeta::NT_ARGTABLE_PURE);
+	EXPECT_EQ(LocateNode("0 0 0 1")->length(), 3);
 	ResetParser("B()");
-	ResetParser("C(1, 2:2, 3)");
-	ResetParser("D(1:2, 2, 3)");
+	EXPECT_EQ(LocateNode("0 0 0 1")->length(), 0);
+	ExpectTranslationContains(" C(1, 2:2, 3)", "forslice(c, {{1}, {2, 2}, {3}})");
+	ExpectTranslationContains("D(1:2, 2, 3)", "forslice(d, {{1, 2}, {2}, {3}})");
 	// ResetParser("subroutine e(a, c, d)\nendsubroutine\nE(1, c = 2, d = 3)");
 }
 
@@ -222,6 +247,9 @@ TEST(Function, Define){
 }
 
 TEST(Function, Interface){
+	ExpectTranslationContains("subroutine apply(callback)\n  interface\n    function callback() result(value)\n"
+		"      integer :: value\n    end function\n  end interface\nend subroutine",
+		"void apply(std::function<int()> callback)");
 }
 
 int main(int argc, char ** argv){
