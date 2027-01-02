@@ -39,7 +39,7 @@ In [/src/parser/parser.h](/src/parser/parser.h), several helper macros are defin
 	- `CLEAN_RIGHT`: a general rule which is deprecated and replaced by the following two cases
 	- `CLEAN_DELETE`: tokens can't be reused in generated NT, usually are NTs
 	- `CLEAN_REUSE`: tokens can be reused in generated NT, usually are Ts. 
-		`CLEAN_REUSE` may be or may not be reused in differenct situations:
+		`CLEAN_REUSE` may be or may not be reused in different situations:
 		1. `USE_TRIVIAL`: Reuse
 		2. `USE_POINTER`: Reuse
 		3. else: Copy
@@ -61,12 +61,12 @@ Grammar can be extended by adding new rules into [/src/grammar/for90.y](/src/gra
 6. If this keyword are made up of more than **one** words, reduction conflicts may be caused between the whole keyword and its prefix, so this keyword must be handled specially by:
     - if this keyword is made up of non-word symbols without spaces between them. e.g. `(/` is made up of `(` and `/`. 
         Just add the whole word as a rule to for90.l
-    - if rule's keyword is made up words seperated by spaces, like `else if`
+    - if rule's keyword is made up words separated by spaces, like `else if`
         add a new item into `forward1` in [/src/parser/tokenizer.cpp](/src/parser/tokenizer.cpp)
         the first part `else` don't need to be registered as a keyword
 7. Update translation rules in [/src/target/gen_config.h](/src/target/gen_config.h.h)
 
-## Add new implemetation of Fortran's intrinsic function
+## Add new implementation of Fortran's intrinsic function
 This for90std library implements a subset of Fortran90's intrinsic functions.
 1. Implement this function and included it in [for90std/for90std.h](/for90std/for90std.h)
 	- if a parameter is **optional** in fortran, wrap it with `foroptional`, and log all parameters of this function in [/gen_config.cpp](/gen_config.cpp)
@@ -75,7 +75,7 @@ This for90std library implements a subset of Fortran90's intrinsic functions.
 
 
 # Grammar rules explanation
-In this section, serveral specific generating rules are discussed
+In this section, several specific generating rules are discussed
 ## argtable, dimen_slice, pure_paramtable
 `argtable`, `dimen_slice`, `pure_paramtable` are a list of different items seprated by `,`
 ### Constitution
@@ -173,7 +173,7 @@ Currently, variable is generated lazily, so the whole process happens after the 
         ** Variables are registered to symbol table mostly in the condition**
         All variables, **once** reached by the parser will be registered to symbol table, by calling `check_implicit_variable`.  
 		
-		`check_implicit_variable` checks whether this variable has been registered to `gen_context().variables` by the otehr cases already. If this variable hasn't been registed, `check_implicit_variable` will register it to `gen_context().variables` by:
+		`check_implicit_variable` checks whether this variable has been registered to `gen_context().variables` by the other cases already. If this variable hasn't been registered, `check_implicit_variable` will register it to `gen_context().variables` by:
 		1. Add `VariableInfo` node 
 		2. `.type` is deduced by its name in function `gen_implicit_type`
 		3. Set `.implicit_defined` = `true`, if an explicit declaration of this variable is found later, `.implicit_defined` will be set back to `false` automatically.

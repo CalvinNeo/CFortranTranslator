@@ -11,8 +11,8 @@ This translator is not intended to improve existing codes, but to make convenien
 ## Features
 
 1. Convert Fortran90/Fortran77 code to C++14
-2. Parse codes mixed with fixed form and free form automaticlly
-3. C++ implemetation of some Fortran's type and functions
+2. Parse codes mixed with fixed form and free form automatically
+3. C++ implementation of some Fortran's type and functions
 4. Generated C++ code remains abstract level of the origin code
 
     e.g. implied-do will not expand to a for-loop directly, but to a `ImpliedDo` struct
@@ -140,7 +140,7 @@ Make sure you have google-test library before test.
 # Debug
 Only fatal errors hindering parsing will be reported by translator. 
 
-Debuging origin fortran code or generated C++ code is recommended.
+Debugging origin fortran code or generated C++ code is recommended.
 
 # Docs
 see [/docs/brief.md](/docs/brief.md)
